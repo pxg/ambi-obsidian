@@ -96,11 +96,11 @@ export function validNotePath(path: string): boolean {
 }
 
 /**
- * Whether the plugin syncs the file at all, as a note or whole: never its own folder. Its state changes at
- * every sync, and its code and settings are each device's own: Obsidian updates plugins, not plugins themselves.
+ * Whether the plugin syncs the file at all, as a note or whole. Never Obsidian's plugins, this one or others:
+ * their settings can hold passwords and API keys, and code arriving from another device would run on this one.
  */
 export function isSynced(path: string): boolean {
-  return validVaultPath(path) && !/(^|\/)plugins\/ambi(\/|$)/i.test(path)
+  return validVaultPath(path) && !/(^|\/)(\.obsidian[^/]*\/plugins|plugins\/ambi)(\/|$)/i.test(path)
 }
 
 /**

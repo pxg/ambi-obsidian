@@ -1010,8 +1010,8 @@ export class VaultSync {
   }
 
   /**
-   * Notes the vault's .gitignore now leaves out (sync mirrors .gitignore), and the plugin's own folder,
-   * which synced before 0.1.1, stop syncing: deleted on
+   * Notes the vault's .gitignore now leaves out (sync mirrors .gitignore), and Obsidian's plugins,
+   * which synced before 0.1.2, stop syncing: deleted on
    * the server, so the phone and GitHub drop them, while the file here stays as it is (marked deleted
    * first, the server's delete finds nothing of this device's to remove).
    */
