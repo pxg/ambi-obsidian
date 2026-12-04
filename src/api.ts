@@ -221,6 +221,18 @@ export async function sessionFromCode(http: Http, server: string, code: string, 
   return answer.session
 }
 
+/** The session of the phone that agreed to this secret's code (connect.ts), or null if none has yet. */
+export async function sessionForSecret(http: Http, server: string, secret: string): Promise<string | null> {
+  const response = await http({
+    method: "POST",
+    url: `${trimServer(server)}/v1/connect/claim`,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret }),
+  })
+  if (response.status === 202) return null
+  return (await parse<{ session: string }>(response)).session
+}
+
 /** Where the GitHub sign-in starts for the plugin, with the SHA-256 of its secret: it ends at obsidian://ambi?code=. */
 export async function signInURL(server: string, secret: string): Promise<string> {
   return `${trimServer(server)}/v1/github/start?client=obsidian&proof=${await sha256(new TextEncoder().encode(secret))}`

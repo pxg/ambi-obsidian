@@ -8,20 +8,19 @@ Ambi is in beta. Keep a backup of your vault while you try it.
 
 ## What you need
 
-- The Ambi iPhone app, which is invite-only for now. Sign in to it with GitHub: the plugin doesn't work with Apple sign-in yet.
-- A GitHub account, with a repository for your notes. Ambi keeps a copy of them there.
+- The Ambi iPhone app, which is invite-only for now.
 
 ## Install the beta
 
 1. In Obsidian, install [BRAT](https://github.com/TfTHacker/obsidian42-brat) from **Settings → Community plugins**, and turn it on.
 2. In BRAT's settings, add a beta plugin with the address `https://github.com/pxg/ambi-obsidian`.
-3. Open **Settings → Ambi** and choose **Sign in with GitHub**. Use the account you use in the iPhone app.
-4. Choose **Start syncing**.
+3. Open **Settings → Ambi**, and scan the QR code with your iPhone's camera. Tap **Open in Ambi**, then **Connect**.
+4. In Obsidian, choose **Start syncing**. It says what will happen to your notes first.
 
 ## Your notes and privacy
 
-- **An account is required.** You sign in with GitHub.
-- **Network use:** the plugin connects to Ambi's server, `ambi-sync.ambi-notes.workers.dev`, hosted by Cloudflare. It keeps your notes, pictures and other files so they can sync, and copies them to your GitHub repository.
+- **An account is required.** It's the one you use in the iPhone app, signed in with Apple or GitHub.
+- **Network use:** the plugin connects to Ambi's server, `ambi-sync.ambi-notes.workers.dev`, hosted by Cloudflare. It keeps your notes, pictures and other files so they can sync, and copies them to a private GitHub repository: yours if you connected one, otherwise one of ours.
 - **Encryption:** notes are encrypted on the way to the server, but not end to end.
 - **The whole vault syncs,** including Obsidian's settings, but not your plugins or their settings, which can hold passwords and API keys. To leave something else out, add it to a `.gitignore` file in your vault.
 - **No telemetry in the plugin.** The server keeps counts of how much it's used, to run the service. See the [privacy policy](https://claude.ai/artifact/2hfBRbNV5NiJWwgxzcE3oa).

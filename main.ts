@@ -3,7 +3,8 @@
 // this file wires it to Obsidian's files, editors, status bar, settings and obsidian:// links.
 import { type EventRef, Menu, Notice, Platform as Device, Plugin, TFile, TFolder, normalizePath, setIcon, setTooltip } from "obsidian"
 import { Ambi, type Mapping, type Settings } from "./src/ambi.ts"
-import { personalVault, sessionFromCode, signInURL } from "./src/api.ts"
+import { CoreApi, personalVault, sessionFromCode, signInURL } from "./src/api.ts"
+import { firstSync, newSecret } from "./src/connect.ts"
 import { EditorBindings } from "./src/editor-binding.ts"
 import { ObsidianFiles, PluginDisk, hidden, obsidianHttp } from "./src/obsidian-platform.ts"
 import { realTimers, type Platform } from "./src/platform.ts"
@@ -217,7 +218,7 @@ export default class AmbiPlugin extends Plugin {
 
   /** Opens GitHub's sign-in in the browser, which comes back to this Obsidian. */
   async signIn(): Promise<void> {
-    this.signingIn = [...crypto.getRandomValues(new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("")
+    this.signingIn = newSecret()
     window.open(await signInURL(this.settings.server, this.signingIn))
   }
 
@@ -233,6 +234,16 @@ export default class AmbiPlugin extends Plugin {
     this.settings.mappings.push(mapping)
     await this.saveSettings({ restart: false })
     await this.ambi?.attach(mapping)
+  }
+
+  /** What Start syncing will do to this vault and the phone's notes, to say before it's done. */
+  async describeFirstSync(): Promise<string> {
+    const { session, server } = this.settings
+    if (!session) return ""
+    const vault = await personalVault(this.platform.http, server, session)
+    const { notes } = await new CoreApi(this.platform.http, server, vault.id, () => session).changes(0)
+    const remote = notes.filter((note) => !note.deleted && !note.file && note.path.endsWith(".md") && !hidden(note.path))
+    return firstSync(this.app.vault.getMarkdownFiles().map((file) => file.path), remote.map((note) => note.path))
   }
 
   /** Syncs the whole vault with the account's own vault on Ambi: the one action most people need. */
