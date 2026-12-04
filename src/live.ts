@@ -5,6 +5,8 @@
 import type * as Y from "yjs"
 import { WebsocketProvider } from "y-websocket"
 import { Awareness } from "y-protocols/awareness"
+// @ts-ignore: plain JavaScript without types
+import { keepColoursPlain } from "./cursor-colours.js"
 import { socketURL } from "./api.ts"
 import type { WebSocketClass } from "./platform.ts"
 
@@ -37,6 +39,8 @@ export class LiveNote {
     const colour = colours[Math.abs(hash(options.name)) % colours.length]
     this.awareness.setLocalStateField("user", { name: options.name || "Obsidian", color: colour, colorLight: colour + "33" })
     // y-websocket adds "/live", the room name, to the address.
+    // First to hear, so the editor only ever sees plain colours.
+    keepColoursPlain(this.awareness)
     this.provider = new WebsocketProvider(socketURL(options.server, `/v1/core/vaults/${options.vault}/notes/${options.id}`), "live", options.doc, {
       awareness: this.awareness,
       protocols: ["ambi", options.session],

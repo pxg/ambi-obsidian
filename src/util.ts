@@ -82,7 +82,7 @@ function extension(path: string): string {
 /** A path inside a vault the core takes: no "..", no empty parts, no backslash, nothing in a `.git` folder (Server/src/paths.js). */
 export function validVaultPath(path: string): boolean {
   return path.length > 0 && path.length < 512 && !path.startsWith("/") && !path.includes("\\") &&
-    !path.split("/").some((part) => part === "" || part === "." || part === ".." || part === ".git")
+    !path.split("/").some((part) => part === "" || part === "." || part === ".." || part.toLowerCase() === ".git")
 }
 
 /** A plain-text path, kept as a live note. */
@@ -95,9 +95,12 @@ export function validNotePath(path: string): boolean {
   return validVaultPath(path) && isText(path)
 }
 
-/** Whether the plugin syncs the file at all, as a note or whole: never the plugin's own state, which changes at every sync. */
+/**
+ * Whether the plugin syncs the file at all, as a note or whole: never its own folder. Its state changes at
+ * every sync, and its code and settings are each device's own: Obsidian updates plugins, not plugins themselves.
+ */
 export function isSynced(path: string): boolean {
-  return validVaultPath(path) && !/(^|\/)plugins\/ambi\/state(\/|$)/.test(path)
+  return validVaultPath(path) && !/(^|\/)plugins\/ambi(\/|$)/i.test(path)
 }
 
 /**

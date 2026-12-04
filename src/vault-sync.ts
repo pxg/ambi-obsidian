@@ -769,7 +769,7 @@ export class VaultSync {
       // operation of this device's moves the note again anyway.
       const later = this.store.ops.some((other) => other.id === op.id && other !== op && (!pending.includes(other) || pending.indexOf(other) > i))
       const note = this.store.notes.get(op.id)
-      if (op.op !== "delete" && result.path && !later && note && !note.deleted && note.path !== result.path) {
+      if (op.op !== "delete" && result.path && isSynced(result.path) && !later && note && !note.deleted && note.path !== result.path) {
         const old = note.path
         note.path = result.path
         this.store.touch()
@@ -821,6 +821,8 @@ export class VaultSync {
     const fetch: string[] = []
     const wholes: NoteRecord[] = []
     for (const change of changes) {
+      // Never a path outside the vault, in a .git folder or in the plugin's own, whatever the server says.
+      if (!isSynced(change.path)) continue
       let note = this.store.notes.get(change.id)
       if (!note) {
         if (change.deleted) continue
@@ -945,7 +947,7 @@ export class VaultSync {
     try {
       await this.checkFiles()
       const { seq, notes } = await this.api.changes(0)
-      const remote = notes.filter((change) => !change.deleted)
+      const remote = notes.filter((change) => !change.deleted && isSynced(change.path))
       for (const change of remote) {
         if (!this.store.notes.has(change.id)) this.store.put(this.recordFor(change))
       }
@@ -1008,14 +1010,15 @@ export class VaultSync {
   }
 
   /**
-   * Notes the vault's .gitignore now leaves out (sync mirrors .gitignore) stop syncing: deleted on
+   * Notes the vault's .gitignore now leaves out (sync mirrors .gitignore), and the plugin's own folder,
+   * which synced before 0.1.1, stop syncing: deleted on
    * the server, so the phone and GitHub drop them, while the file here stays as it is (marked deleted
    * first, the server's delete finds nothing of this device's to remove).
    */
   private async forgetIgnored(): Promise<void> {
     let forgot = 0
     for (const note of this.liveNotes()) {
-      if (!this.ignored(note.path)) continue
+      if (!this.ignored(note.path) && isSynced(note.path)) continue
       note.deleted = true
       note.unsent = false
       this.copyText.delete(note.id)
@@ -1025,7 +1028,7 @@ export class VaultSync {
     }
     if (forgot) {
       this.store.touch()
-      this.log(`ambi: ${forgot} notes the vault's .gitignore leaves out stop syncing (the files here stay)`)
+      this.log(`ambi: ${forgot} files that don't sync any more are left out (the files here stay)`)
     }
   }
 

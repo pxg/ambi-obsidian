@@ -47,8 +47,8 @@ export class ObsidianFiles implements VaultFiles {
       for (const sub of listed.folders) {
         const path = normalizePath(sub)
         const name = path.split("/").pop()!
-        // A repository's own .git, and the plugin's state, never sync; nor does Obsidian's trash.
-        if (name === ".git" || /(^|\/)plugins\/ambi\/state$/.test(path) || path === ".trash") continue
+        // A repository's own .git, and the plugin's own folder, never sync; nor does Obsidian's trash.
+        if (name === ".git" || /(^|\/)plugins\/ambi$/i.test(path) || path === ".trash") continue
         await walk(path, inside || name.startsWith("."))
       }
     }
