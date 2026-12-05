@@ -45,15 +45,15 @@ export class EventsSocket {
       this.failures = 0
       this.set(true)
       this.ping = timers.setInterval(() => {
-        try { socket.send("ping") } catch {}
+        try { socket.send("ping") } catch { /* closing: onclose connects again */ }
       }, PING_MS)
     }
     socket.onmessage = (event: MessageEvent) => {
       if (typeof event.data !== "string") return
       try {
-        const message = JSON.parse(event.data)
+        const message = JSON.parse(event.data) as { type?: string; seq?: unknown } | null
         if (message?.type === "changed" && typeof message.seq === "number") this.options.onChanged(message.seq)
-      } catch {}
+      } catch { /* not a message of ours */ }
     }
     socket.onerror = () => {}
     socket.onclose = () => {
@@ -95,7 +95,7 @@ export class EventsSocket {
     this.socket = null
     if (socket) {
       socket.onclose = null
-      try { socket.close() } catch {}
+      try { socket.close() } catch { /* already closed */ }
     }
     this.set(false)
   }

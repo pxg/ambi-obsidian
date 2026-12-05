@@ -90,9 +90,9 @@ async function parse<T>(response: { status: number; text: string }): Promise<T> 
   if (response.status !== 200) {
     let message = `the sync server answered ${response.status}`
     try {
-      const error = JSON.parse(response.text)?.error
+      const error = (JSON.parse(response.text) as { error?: unknown } | null)?.error
       if (typeof error === "string") message = `the sync server said: ${error}`
-    } catch {}
+    } catch { /* not JSON: the status says enough */ }
     throw new ServerError(response.status, message)
   }
   return JSON.parse(response.text) as T

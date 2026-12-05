@@ -8,7 +8,7 @@ Ambi is in beta. Keep a backup of your vault while you try it.
 
 ## What you need
 
-- The Ambi iPhone app, which is invite-only for now.
+- The Ambi iPhone app. [Get the free beta](https://testflight.apple.com/join/W3GHQukt).
 
 ## Install the beta
 
@@ -16,6 +16,12 @@ Ambi is in beta. Keep a backup of your vault while you try it.
 2. In BRAT's settings, add a beta plugin with the address `https://github.com/pxg/ambi-obsidian`.
 3. Open **Settings → Ambi**, and scan the QR code with your iPhone's camera. Tap **Open in Ambi**, then **Connect**.
 4. In Obsidian, choose **Start syncing**. It says what will happen to your notes first.
+
+## If you use the Obsidian Git plugin
+
+Signed in to Ambi with Apple? Carry on as you are: Ambi doesn't touch your repository.
+
+Signed in with GitHub, to the repository Obsidian Git uses? Turn off Obsidian Git's automatic commit, pull and push. Ambi already keeps the repository up to date, and two things saving the same line leaves conflict markers in your notes.
 
 ## Your notes and privacy
 

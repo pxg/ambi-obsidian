@@ -143,7 +143,7 @@ export class Ambi {
       store,
       files: this.platform.files,
       timers: this.platform.timers,
-      log: this.platform.log,
+      log: (message) => this.platform.log(message),
       owns: (path) => this.route(path)?.entry === entry,
     })
     entry.sync.onLocalChange = () => this.want(entry)
@@ -319,7 +319,7 @@ export class Ambi {
     if (this.deleteTimer) return
     this.deleteTimer = this.platform.timers.setTimeout(() => {
       this.deleteTimer = null
-      this.flushDeletes().catch((error) => this.platform.log(`ambi: ${error?.message}`))
+      this.flushDeletes().catch((error: unknown) => this.platform.log(`ambi: ${error instanceof Error ? error.message : String(error)}`))
     }, DELETE_WAIT_MS)
   }
 

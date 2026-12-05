@@ -136,7 +136,7 @@ export class VaultSync {
   }
 
   text(id: string): string {
-    return this.doc(id).getText("note").toString()
+    return this.doc(id).getText("note").toJSON()
   }
 
   /** Updates from `origin` (a live room's provider) came from the server and don't make a note unsent. */
@@ -172,7 +172,7 @@ export class VaultSync {
    */
   editText(id: string, newText: string): boolean {
     const ytext = this.doc(id).getText("note")
-    const old = ytext.toString()
+    const old = ytext.toJSON()
     if (old === newText) return false
     this.doc(id).transact(() => {
       let index = 0
@@ -906,8 +906,8 @@ export class VaultSync {
         const before = note.copy
         await this.writeWhole(note)
         if (note.copy !== before) report.received++
-      } catch (error: any) {
-        this.log(`ambi: couldn't fetch ${note.path}: ${error?.message}`)
+      } catch (error) {
+        this.log(`ambi: couldn't fetch ${note.path}: ${error instanceof Error ? error.message : String(error)}`)
       }
       done++
       if (wholes.length > 20) this.onProgress("download", done, wholes.length, "files")
@@ -1102,8 +1102,8 @@ export class VaultSync {
       note.stat = null
       try {
         await this.writeCopy(note)
-      } catch (error: any) {
-        this.log(`ambi: couldn't write ${note.path} again: ${error?.message}`)
+      } catch (error) {
+        this.log(`ambi: couldn't write ${note.path} again: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
     await this.flush()
@@ -1115,7 +1115,7 @@ export class VaultSync {
     if (this.saveTimer) return
     this.saveTimer = this.timers.setTimeout(() => {
       this.saveTimer = null
-      this.flush().catch((error) => this.log(`ambi: couldn't save ${this.vault}: ${error?.message}`))
+      this.flush().catch((error) => this.log(`ambi: couldn't save ${this.vault}: ${error instanceof Error ? error.message : String(error)}`))
     }, 200)
   }
 

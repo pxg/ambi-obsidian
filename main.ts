@@ -121,13 +121,13 @@ export default class AmbiPlugin extends Plugin {
       }
       if (told || stat.mtime === loaded) return
       told = true
-      const fragment = document.createDocumentFragment()
+      const fragment = createFragment()
       fragment.createSpan({ text: "Ambi has been updated. " })
       const button = fragment.createEl("button", { text: "Reload Ambi" })
       const notice = new Notice(fragment, 0)
-      button.addEventListener("click", async () => {
+      button.addEventListener("click", () => {
         notice.hide()
-        await reloadPlugin(this.app, this.manifest.id)
+        void reloadPlugin(this.app, this.manifest.id)
       })
     }
     void check()
@@ -139,7 +139,6 @@ export default class AmbiPlugin extends Plugin {
     const item = this.addStatusBarItem()
     item.addClass("ambi-status", "mod-clickable")
     const icon = item.createSpan({ cls: "status-bar-item-icon" })
-    icon.style.color = "var(--text-success)"
     const words = item.createSpan()
     item.onClickEvent((event) => this.showStatusMenu(event))
     let drawn = ""
@@ -153,7 +152,7 @@ export default class AmbiPlugin extends Plugin {
         }
       }
       words.setText(view.words ?? "")
-      words.style.marginInlineStart = view.words ? "4px" : ""
+      words.setCssStyles({ marginInlineStart: view.words ? "4px" : "" })
       setTooltip(item, view.detail, { placement: "top" })
     })
   }
@@ -174,17 +173,17 @@ export default class AmbiPlugin extends Plugin {
     menu.showAtMouseEvent(event)
   }
 
-  async onunload(): Promise<void> {
+  onunload(): void {
     this.statusBar?.stop()
     this.bindings?.unbindAll()
-    await this.ambi?.stop()
+    void this.ambi?.stop()
     this.ambi = null
   }
 
   private handle(fn: (ambi: Ambi) => Promise<void>): void {
     this.queue = this.queue.then(async () => {
       if (this.ambi) await fn(this.ambi)
-    }).catch((error) => console.error(`ambi: ${error?.message}`))
+    }).catch((error: unknown) => console.error(`ambi: ${error instanceof Error ? error.message : String(error)}`))
   }
 
   /** (Re)starts the engine with the settings as they are now. */
@@ -196,10 +195,10 @@ export default class AmbiPlugin extends Plugin {
     ambi.onProgress = (text) => this.statusBar?.progress(text)
     ambi.onUnmap = (mapping) => {
       this.settings.mappings = this.settings.mappings.filter((m) => m.vault !== mapping.vault)
-      this.saveSettings({ restart: false })
+      void this.saveSettings({ restart: false })
       new Notice(`Ambi: "${mapping.folder}" was deleted here, so it's no longer shared from this vault. The shared notes are still on Ambi.`)
     }
-    ambi.onMappingsChanged = () => this.saveSettings({ restart: false })
+    ambi.onMappingsChanged = () => { void this.saveSettings({ restart: false }) }
     this.ambi = ambi
     await ambi.start()
     this.statusBar?.status(ambi.currentStatus())
@@ -272,10 +271,10 @@ export default class AmbiPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    const saved = (await this.loadData()) ?? {}
+    const saved = ((await this.loadData()) ?? {}) as Partial<Settings>
     this.settings = {
       server: typeof saved.server === "string" && saved.server ? saved.server : DEFAULT_SERVER,
-      session: this.app.loadLocalStorage(SESSION_KEY) ?? null,
+      session: (this.app.loadLocalStorage(SESSION_KEY) as string | null) ?? null,
       name: typeof saved.name === "string" ? saved.name : "",
       mappings: Array.isArray(saved.mappings) ? saved.mappings : [],
     }

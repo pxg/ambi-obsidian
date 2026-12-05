@@ -1,0 +1,13 @@
+.ambi-status .status-bar-item-icon {
+  color: var(--text-success);
+}
+
+/* Dark on white, whatever the theme, for the phone's camera. */
+.ambi-code {
+  margin: 0 0 1.5em;
+}
+
+.ambi-code svg {
+  background: white;
+  border-radius: 8px;
+}

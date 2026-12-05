@@ -116,7 +116,7 @@ export class GitIgnore {
   add(base: string, text: string): void {
     const added: typeof this.rules = []
     for (const raw of text.split(/\r?\n/)) {
-      let line = raw.replace(/(?<!\\)\s+$/, "")
+      let line = raw.replace(/(\\\s)?\s*$/, "$1")
       if (!line || line.startsWith("#")) continue
       let negate = false
       if (line.startsWith("!")) {

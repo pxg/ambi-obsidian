@@ -1,5 +1,5 @@
 // The plugin's settings: sign in, then sync this vault with Ambi; the name beside this device's
-// cursor; and, under Advanced, the server.
+// cursor. The server isn't here: to test against another, change it in the plugin's data.json.
 import { type App, Modal, Notice, Platform, PluginSettingTab, Setting } from "obsidian"
 import qrcode from "qrcode-generator"
 import { PhoneConnection } from "./connect.ts"
@@ -15,9 +15,6 @@ export class AmbiSettingTab extends PluginSettingTab {
     this.plugin = plugin
   }
 
-  /** Shows the server and shared folders, which most people never need. */
-  private advanced = false
-
   /** Waiting for the phone to agree, while the QR code is on screen. */
   private phone: PhoneConnection | null = null
 
@@ -31,8 +28,7 @@ export class AmbiSettingTab extends PluginSettingTab {
     const setting = new Setting(this.containerEl)
       .setName("Connect to Ambi on your iPhone")
       .setDesc(Platform.isMobile ? "Ambi opens and asks before connecting." : "Point your iPhone's camera at this code and tap the link. Ambi asks before connecting.")
-    const code = this.containerEl.createDiv()
-    code.style.margin = "0 0 1.5em"
+    const code = this.containerEl.createDiv({ cls: "ambi-code" })
     this.phone = new PhoneConnection({
       http: this.plugin.platform.http,
       server: this.plugin.settings.server,
@@ -45,10 +41,11 @@ export class AmbiSettingTab extends PluginSettingTab {
           drawCode(code, url)
         }
       },
-      onSession: async (session) => {
-        await this.plugin.setSession(session)
-        new Notice("Ambi: connected to your iPhone")
-        this.display()
+      onSession: (session) => {
+        void this.plugin.setSession(session).then(() => {
+          new Notice("Ambi: connected to your iPhone")
+          this.display()
+        })
       },
     })
     void this.phone.start()
@@ -121,23 +118,6 @@ export class AmbiSettingTab extends PluginSettingTab {
         }))
     }
 
-    new Setting(containerEl)
-      .setName("Advanced")
-      .setDesc("The server Ambi syncs with.")
-      .addToggle((toggle) => toggle.setValue(this.advanced).onChange((value) => {
-        this.advanced = value
-        this.display()
-      }))
-    if (!this.advanced) return
-
-    new Setting(containerEl)
-      .setName("Server")
-      .setDesc("Ambi's sync server. Leave it as it is unless you're testing Ambi itself.")
-      .addText((text) => text.setPlaceholder(DEFAULT_SERVER).setValue(settings.server).onChange(async (value) => {
-        settings.server = value.trim() || DEFAULT_SERVER
-        await this.plugin.saveSettings({ restart: true })
-      }))
-
     // Shared folders came before shared notes (3 Dec), which need no setting up here. One added then can be removed.
     for (const mapping of settings.mappings.filter((m) => !m.personal)) {
       new Setting(containerEl)
@@ -163,8 +143,6 @@ function drawCode(into: HTMLElement, text: string): void {
   }
   into.empty()
   const svg = into.createSvg("svg", { attr: { viewBox: `0 0 ${count + 8} ${count + 8}`, width: "200", height: "200", role: "img", "aria-label": "QR code that connects Ambi on your iPhone" } })
-  svg.style.background = "white"
-  svg.style.borderRadius = "8px"
   svg.createSvg("path", { attr: { d: path, fill: "black" } })
 }
 
