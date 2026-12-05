@@ -88,6 +88,13 @@ export class VaultSync {
   private keepsFiles: boolean | null = null
   /** Whole files' hashes the server has had from here since the plugin started. */
   private uploaded = new Set<string>()
+  /**
+   * The operations this sync is sending, from their files' upload until the server answers. They're
+   * never changed: a file that changes meanwhile gets an update of its own, sent next round. A create
+   * changed on its way went out empty while the plugin thought it full, and the server's empty copy
+   * then overwrote the picture (5 Dec, pictures copied from the phone into the vault).
+   */
+  private sendingOps = new Set<string>()
   private running: Promise<Report> | null = null
   /** This run of the plugin, as the server tells devices apart. */
   private device = uuid()
@@ -302,7 +309,7 @@ export class VaultSync {
     note.stat = local.stat
     this.store.touch()
     // One content operation per file waits at a time: a queued create or update takes the newest content.
-    const queued = this.store.ops.find((op) => op.id === note.id && op.file)
+    const queued = this.store.ops.find((op) => op.id === note.id && op.file && !this.sendingOps.has(op.opId))
     if (queued) {
       queued.file = { hash: local.hash }
       this.onLocalChange()
@@ -360,7 +367,7 @@ export class VaultSync {
 
   /** Sends the bytes of whole files whose operations are queued, before the operations go. */
   private async uploadFiles(report: Report): Promise<void> {
-    const ids = [...new Set(this.store.ops.filter((op) => op.file).map((op) => op.id))]
+    const ids = [...new Set(this.store.ops.filter((op) => op.file && this.sendingOps.has(op.opId)).map((op) => op.id))]
     const waiting = ids.filter((id) => {
       const op = [...this.store.ops].reverse().find((o) => o.id === id && o.file)
       return op && !this.uploaded.has(op.file!.hash)
@@ -380,7 +387,7 @@ export class VaultSync {
         note.copy = hash
         this.store.touch()
       }
-      for (const op of this.store.ops) if (op.id === id && op.file) op.file = { hash }
+      for (const op of this.store.ops) if (op.id === id && op.file && this.sendingOps.has(op.opId)) op.file = { hash }
       try {
         if (!this.uploaded.has(hash)) await this.api.putFile(hash, bytes)
       } catch (error) {
@@ -729,8 +736,17 @@ export class VaultSync {
     if (!this.store.linked) return report
     await this.checkFiles()
     await this.flush()
-    await this.uploadFiles(report)
-    await this.sendOps(report)
+    const sending = new Set(this.store.ops.map((op) => op.opId))
+    this.sendingOps = sending
+    try {
+      await this.uploadFiles(report)
+      await this.sendOps(report)
+    } finally {
+      this.sendingOps = new Set()
+    }
+    // Queued while these went (a file changed on the way): their files go up first, in another round.
+    // Ones the server didn't answer wait for the next sync, as before.
+    if (this.store.ops.some((op) => !sending.has(op.opId))) this.again = true
     await this.sendUnsent(report)
     await this.receive(report)
     await this.flush()
@@ -748,7 +764,7 @@ export class VaultSync {
 
   /** Sends the next OPS_MOST operations; returns how many were answered. */
   private async sendSomeOps(report: Report): Promise<number> {
-    const pending = this.store.ops.slice(0, OPS_MOST)
+    const pending = this.store.ops.filter((op) => this.sendingOps.has(op.opId)).slice(0, OPS_MOST)
     if (!pending.length) return 0
     const { results } = await this.api.ops(pending)
     const answered = new Set<string>()
