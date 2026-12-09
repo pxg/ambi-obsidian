@@ -70,6 +70,8 @@ export function numbered(path: string, n: number): string {
 export const TEXT_EXTENSIONS = ["md", "txt", "js", "mjs", "ts", "css", "html", "htm", "json", "csv", "tsv", "yml", "yaml", "xml", "canvas", "base"]
 /** A plain-text file bigger than this goes whole, as a file. */
 export const TEXT_LARGEST = 512 * 1024
+/** The most a note's update from the server may be: its text's limit, with room for its history. */
+export const UPDATE_LARGEST = 8 * TEXT_LARGEST
 /** The biggest whole file a vault takes. */
 export const FILE_LARGEST = 25 * 1024 * 1024
 
@@ -100,7 +102,45 @@ export function validNotePath(path: string): boolean {
  * their settings can hold passwords and API keys, and code arriving from another device would run on this one.
  */
 export function isSynced(path: string): boolean {
-  return validVaultPath(path) && !/(^|\/)(\.obsidian[^/]*\/plugins|plugins\/ambi)(\/|$)/i.test(path)
+  return validVaultPath(path) && !OBSIDIAN_ITSELF.test(path) && !NEVER_SYNCED.test(path)
+}
+
+/**
+ * The parts of Obsidian's settings that change Obsidian itself: plugins (code, and settings that can hold
+ * keys), CSS snippets, appearance, which plugins are on, and hotkeys (security review, 4 Dec).
+ */
+const OBSIDIAN_ITSELF = /(^|\/)(\.obsidian[^/]*\/(plugins|snippets)(\/|$)|\.obsidian[^/]*\/(appearance|community-plugins|core-plugins|hotkeys)\.json$|plugins\/ambi(\/|$))/i
+
+/**
+ * Secrets that never sync, whatever a `.gitignore` says, `!` rules included (security review, 4 Dec):
+ * `.env` files, keys and certificates, and `.ssh` and `.aws` folders, at any depth.
+ */
+const NEVER_SYNCED = /(^|\/)(\.env(\.[^/]*)?$|[^/]*\.(pem|key)$|\.(ssh|aws)(\/|$))/i
+
+/** A note's or operation's id as the server makes them: a lowercase UUID. */
+export function isId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)
+}
+
+/** A vault's id as the server makes them: 16 lowercase hex digits. */
+export function isVaultId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{16}$/.test(value)
+}
+
+/** A whole file's hash: 64 lowercase hex digits. */
+export function isHash(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value)
+}
+
+/** The sync server's address: https, a host, and nothing else (no path, query or credentials). */
+export function isServerAddress(value: unknown): value is string {
+  if (typeof value !== "string") return false
+  try {
+    const url = new URL(value.replace(/\/+$/, ""))
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password && (url.pathname === "/" || url.pathname === "") && !url.search && !url.hash
+  } catch {
+    return false
+  }
 }
 
 /**

@@ -10,6 +10,7 @@ import { ObsidianFiles, PluginDisk, hidden, obsidianHttp } from "./src/obsidian-
 import { realTimers, type Platform } from "./src/platform.ts"
 import { AmbiSettingTab, DEFAULT_SERVER } from "./src/settings-tab.ts"
 import { StatusBar, menuLines, syncedMessage } from "./src/status-bar.ts"
+import { isServerAddress, isVaultId } from "./src/util.ts"
 
 /** The session is kept in Obsidian's local storage for this vault, not in data.json, so a tool that syncs or commits .obsidian never carries it. */
 const SESSION_KEY = "ambi-session"
@@ -230,6 +231,8 @@ export default class AmbiPlugin extends Plugin {
   }
 
   async addMapping(mapping: Mapping): Promise<void> {
+    // The id goes into the server's addresses and the plugin's own folder: only one the server makes.
+    if (!isVaultId(mapping.vault)) throw new Error("the sync server sent a vault id that isn't one")
     this.settings.mappings.push(mapping)
     await this.saveSettings({ restart: false })
     await this.ambi?.attach(mapping)
@@ -273,10 +276,11 @@ export default class AmbiPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const saved = ((await this.loadData()) ?? {}) as Partial<Settings>
     this.settings = {
-      server: typeof saved.server === "string" && saved.server ? saved.server : DEFAULT_SERVER,
+      // Only an https address with a host and nothing else (security review, 4 Dec).
+      server: isServerAddress(saved.server) ? saved.server : DEFAULT_SERVER,
       session: (this.app.loadLocalStorage(SESSION_KEY) as string | null) ?? null,
       name: typeof saved.name === "string" ? saved.name : "",
-      mappings: Array.isArray(saved.mappings) ? saved.mappings : [],
+      mappings: Array.isArray(saved.mappings) ? saved.mappings.filter((m) => isVaultId(m?.vault)) : [],
     }
   }
 

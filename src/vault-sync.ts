@@ -16,7 +16,7 @@ import { lineDiff, rebaseTyping } from "./live-rebase.js"
 import { ServerError, type Change, type CoreApi, type Op, type Synced } from "./api.ts"
 import type { Timers, VaultFiles } from "./platform.ts"
 import type { NoteRecord, VaultStore } from "./store.ts"
-import { FILE_LARGEST, TEXT_LARGEST, fingerprint, fromBase64, inBatches, isSynced, isText, joinPath, numbered, samePath, sha256, toBase64, uuid, validNotePath } from "./util.ts"
+import { FILE_LARGEST, TEXT_LARGEST, UPDATE_LARGEST, fingerprint, fromBase64, inBatches, isHash, isId, isSynced, isText, joinPath, numbered, samePath, sha256, toBase64, uuid, validNotePath } from "./util.ts"
 
 /** Origins of Yjs updates that came from the server, which never mark a note unsent. */
 const SERVER = "server"
@@ -785,7 +785,7 @@ export class VaultSync {
       // operation of this device's moves the note again anyway.
       const later = this.store.ops.some((other) => other.id === op.id && other !== op && (!pending.includes(other) || pending.indexOf(other) > i))
       const note = this.store.notes.get(op.id)
-      if (op.op !== "delete" && result.path && isSynced(result.path) && !later && note && !note.deleted && note.path !== result.path) {
+      if (op.op !== "delete" && result.path && this.wanted(result.path) && !later && note && !note.deleted && note.path !== result.path) {
         const old = note.path
         note.path = result.path
         this.store.touch()
@@ -837,8 +837,9 @@ export class VaultSync {
     const fetch: string[] = []
     const wholes: NoteRecord[] = []
     for (const change of changes) {
-      // Never a path outside the vault, in a .git folder or in the plugin's own, whatever the server says.
-      if (!isSynced(change.path)) continue
+      // Never a path outside the vault, in a .git folder, in the plugin's own or that .gitignore leaves
+      // out, nor an id or hash that isn't one, whatever the server says (security review, 4 Dec).
+      if (!this.trusted(change)) continue
       let note = this.store.notes.get(change.id)
       if (!note) {
         if (change.deleted) continue
@@ -940,6 +941,11 @@ export class VaultSync {
       this.store.touch()
     }
     if (!answer.update) return false
+    // Far bigger than any note can be: not taken (security review, 4 Dec).
+    if (answer.update.length > (UPDATE_LARGEST * 4) / 3 + 4) {
+      this.log(`ambi: note ${note.id}'s update from the server was too big to take`)
+      return false
+    }
     const doc = this.doc(answer.id)
     const before = Y.encodeStateVector(doc)
     const text = this.text(answer.id)
@@ -963,7 +969,7 @@ export class VaultSync {
     try {
       await this.checkFiles()
       const { seq, notes } = await this.api.changes(0)
-      const remote = notes.filter((change) => !change.deleted && isSynced(change.path))
+      const remote = notes.filter((change) => !change.deleted && this.trusted(change))
       for (const change of remote) {
         if (!this.store.notes.has(change.id)) this.store.put(this.recordFor(change))
       }
@@ -1018,6 +1024,16 @@ export class VaultSync {
     }
     await this.reconcile()
     return { uploaded, downloaded }
+  }
+
+  /** Whether a path from the server may be written here: synced, and not left out by .gitignore. */
+  private wanted(rel: string): boolean {
+    return isSynced(rel) && !this.ignored(rel)
+  }
+
+  /** A change from the server this device will act on. */
+  private trusted(change: Change): boolean {
+    return isId(change.id) && this.wanted(change.path) && (!change.file || isHash(change.file.hash))
   }
 
   /** Whether the vault's .gitignore leaves the file at `rel` out. */
