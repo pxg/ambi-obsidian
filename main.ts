@@ -1,11 +1,12 @@
 // Ambi's Obsidian plugin (sync phase 2): folders of an Obsidian vault as live, shared Ambi vaults on
 // the real-time core (Server/CORE.md). The sync engine is src/ambi.ts and knows nothing of Obsidian;
 // this file wires it to Obsidian's files, editors, status bar, settings and obsidian:// links.
-import { type EventRef, Menu, Notice, Platform as Device, Plugin, TFile, TFolder, normalizePath, setIcon, setTooltip } from "obsidian"
+import { type Editor, type EventRef, MarkdownView, Menu, Notice, Platform as Device, Plugin, TFile, TFolder, normalizePath, setIcon, setTooltip } from "obsidian"
 import { Ambi, type Mapping, type Settings } from "./src/ambi.ts"
 import { CoreApi, personalVault, sessionFromCode, signInURL } from "./src/api.ts"
 import { firstSync, newSecret } from "./src/connect.ts"
 import { EditorBindings } from "./src/editor-binding.ts"
+import { changedStretch, movingDoneTasks } from "./src/done-tasks.ts"
 import { ObsidianFiles, PluginDisk, hidden, obsidianHttp } from "./src/obsidian-platform.ts"
 import { realTimers, type Platform } from "./src/platform.ts"
 import { AmbiSettingTab, DEFAULT_SERVER } from "./src/settings-tab.ts"
@@ -49,6 +50,23 @@ export default class AmbiPlugin extends Plugin {
     this.addStatus()
 
     this.addCommand({ id: "sync-now", name: "Sync now", callback: () => this.syncNow() })
+    // "Move done tasks to Done", as in the app's ••• menu: a command, for a hotkey or the
+    // mobile toolbar, and the note's ⋯ menu.
+    this.addCommand({
+      id: "move-done-tasks",
+      name: "Move done tasks to Done",
+      icon: "list-checks",
+      editorCallback: (editor) => this.moveDoneTasks(editor),
+    })
+    this.registerEvent(this.app.workspace.on("file-menu", (menu, file, source) => {
+      if (source !== "more-options" || !(file instanceof TFile) || file.extension !== "md") return
+      menu.addItem((item) => item.setTitle("Move done tasks to Done").setIcon("list-checks").setSection("action")
+        .onClick(() => {
+          const view = this.app.workspace.getActiveViewOfType(MarkdownView)
+          if (view?.file === file && view.getMode() === "source") this.moveDoneTasks(view.editor)
+          else void this.app.vault.process(file, (text) => movingDoneTasks(text) ?? text)
+        }))
+    }))
     this.watchForUpdates()
 
     // The GitHub sign-in ends at obsidian://ambi?code=<one-time code>. Any web page can open such a link,
@@ -236,6 +254,18 @@ export default class AmbiPlugin extends Plugin {
     this.settings.mappings.push(mapping)
     await this.saveSettings({ restart: false })
     await this.ambi?.attach(mapping)
+  }
+
+  /** Moves the note's ticked tasks to its Done section, as one undoable edit, keeping the caret's line. */
+  moveDoneTasks(editor: Editor) {
+    const before = editor.getValue()
+    const after = movingDoneTasks(before)
+    if (after === null) {
+      new Notice("No done tasks to move")
+      return
+    }
+    const { from, to, text } = changedStretch(before, after)
+    editor.transaction({ changes: [{ from: editor.offsetToPos(from), to: editor.offsetToPos(to), text }] })
   }
 
   /** What Start syncing will do to this vault and the phone's notes, to say before it's done. */
