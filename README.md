@@ -10,12 +10,13 @@ Ambi is in beta. Keep a backup of your vault while you try it.
 
 - The Ambi iPhone app. [Get the free beta](https://testflight.apple.com/join/W3GHQukt).
 
-## Install the beta
+## Install
 
-1. In Obsidian, install [BRAT](https://github.com/TfTHacker/obsidian42-brat) from **Settings → Community plugins**, and turn it on.
-2. In BRAT's settings, add a beta plugin with the address `https://github.com/pxg/ambi-obsidian`.
-3. Open **Settings → Ambi**, and scan the QR code with your iPhone's camera. Tap **Open in Ambi**, then **Connect**.
-4. In Obsidian, choose **Start syncing**. It says what will happen to your notes first.
+1. In Obsidian, open **Settings → Community plugins**, choose **Browse**, search for **Ambi**, then choose **Install** and **Enable**. Or open [Ambi in Obsidian's plugin directory](https://community.obsidian.md/plugins/ambi) and choose **Add to Obsidian**.
+2. Open **Settings → Ambi**, and scan the QR code with your iPhone's camera. Tap **Open in Ambi**, then **Connect**.
+3. In Obsidian, choose **Start syncing**. It says what will happen to your notes first.
+
+If you installed Ambi through BRAT, you can keep it there or remove it from BRAT's list: Obsidian updates it from the directory either way.
 
 ## If you use the Obsidian Git plugin
 
