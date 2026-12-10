@@ -50,23 +50,32 @@ export default class AmbiPlugin extends Plugin {
     this.addStatus()
 
     this.addCommand({ id: "sync-now", name: "Sync now", callback: () => this.syncNow() })
-    // "Move done tasks to Done", as in the app's ••• menu: a command, for a hotkey or the
-    // mobile toolbar, and the note's ⋯ menu.
+    // "Archive done tasks", as in the app's ••• menu: a command, for a hotkey or the mobile toolbar,
+    // the note's ⋯ menu, and an icon in the note's header while it has ticked tasks. The id stays
+    // move-done-tasks so hotkeys already set keep working.
     this.addCommand({
       id: "move-done-tasks",
-      name: "Move done tasks to Done",
-      icon: "list-checks",
+      name: "Archive done tasks",
+      icon: "archive",
       editorCallback: (editor) => this.moveDoneTasks(editor),
     })
     this.registerEvent(this.app.workspace.on("file-menu", (menu, file, source) => {
       if (source !== "more-options" || !(file instanceof TFile) || file.extension !== "md") return
-      menu.addItem((item) => item.setTitle("Move done tasks to Done").setIcon("list-checks").setSection("action")
-        .onClick(() => {
-          const view = this.app.workspace.getActiveViewOfType(MarkdownView)
-          if (view?.file === file && view.getMode() === "source") this.moveDoneTasks(view.editor)
-          else void this.app.vault.process(file, (text) => movingDoneTasks(text) ?? text)
-        }))
+      menu.addItem((item) => item.setTitle("Archive done tasks").setIcon("archive").setSection("action")
+        .onClick(() => this.archiveIn(file)))
     }))
+    // The header icon: the ⋯ menu's order is Obsidian's, so this keeps archiving one tap away.
+    let archiveTimer: ReturnType<typeof setTimeout> | undefined
+    const refreshArchive = () => {
+      clearTimeout(archiveTimer)
+      archiveTimer = setTimeout(() => this.showArchiveAction(), 300)
+    }
+    this.register(() => clearTimeout(archiveTimer))
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.showArchiveAction()))
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.showArchiveAction()))
+    this.registerEvent(this.app.workspace.on("editor-change", refreshArchive))
+    this.registerEvent(this.app.vault.on("modify", refreshArchive))
+    this.app.workspace.onLayoutReady(() => this.showArchiveAction())
     this.watchForUpdates()
 
     // The GitHub sign-in ends at obsidian://ambi?code=<one-time code>. Any web page can open such a link,
@@ -257,15 +266,41 @@ export default class AmbiPlugin extends Plugin {
   }
 
   /** Moves the note's ticked tasks to its Done section, as one undoable edit, keeping the caret's line. */
+  /** Archives the done tasks in a note, through its editor when it's open for editing (one undo). */
+  archiveIn(file: TFile) {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView)
+    if (view?.file === file && view.getMode() === "source") this.moveDoneTasks(view.editor)
+    else void this.app.vault.process(file, (text) => movingDoneTasks(text) ?? text)
+  }
+
+  private archiveActions = new WeakMap<MarkdownView, HTMLElement>()
+
+  /** The open note's archive icon, shown only while it has ticked tasks to archive. */
+  showArchiveAction() {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView)
+    if (!view) return
+    let action = this.archiveActions.get(view)
+    if (!action) {
+      action = view.addAction("archive", "Archive done tasks", () => { if (view.file) this.archiveIn(view.file) })
+      this.archiveActions.set(view, action)
+    }
+    // At the far right, after ⋯, so it's always in the same place (10 Dec: "better for muscle
+    // memory"). Obsidian puts new actions at the left; moved each time in case others were added since.
+    if (action.nextElementSibling) action.parentElement?.appendChild(action)
+    const text = view.getMode() === "source" ? view.editor.getValue() : view.data
+    action.style.display = movingDoneTasks(text) === null ? "none" : ""
+  }
+
   moveDoneTasks(editor: Editor) {
     const before = editor.getValue()
     const after = movingDoneTasks(before)
     if (after === null) {
-      new Notice("No done tasks to move")
+      new Notice("No done tasks to archive")
       return
     }
     const { from, to, text } = changedStretch(before, after)
     editor.transaction({ changes: [{ from: editor.offsetToPos(from), to: editor.offsetToPos(to), text }] })
+    this.showArchiveAction()
   }
 
   /** What Start syncing will do to this vault and the phone's notes, to say before it's done. */

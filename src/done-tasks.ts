@@ -1,4 +1,4 @@
-// "Move done tasks to Done", as the Ambi app does it (MarkdownTyping.archivingCheckedTasks), so a note
+// "Archive done tasks", as the Ambi app does it (MarkdownTyping.archivingCheckedTasks), so a note
 // looks the same whichever one tidied it (in the note's ⋯ menu and as a command, so the
 // Task Archiver plugin can be turned off). Pure, so it is tested under node.
 
@@ -20,8 +20,8 @@ function hasOpenSubtask(lines: string[], index: number): boolean {
 }
 
 /**
- * Moves ticked tasks under `## Done` at the bottom, newest first. A note that already has a Done or
- * Archived section uses it. A ticked task with an open subtask stays put. Null when nothing moves.
+ * Moves ticked tasks under `## Done` at the bottom, newest first. A note that already has a Done
+ * section uses it; an Archived one (from Task Archiver) is renamed Done. A ticked task with an open subtask stays put. Null when nothing moves.
  */
 export function movingDoneTasks(text: string): string | null {
   const lines = text.split("\n")
@@ -38,6 +38,8 @@ export function movingDoneTasks(text: string): string | null {
   if (moving.length === 0) return null
   while (kept.length > 0 && kept[kept.length - 1] === "") kept.pop()
   if (archive.length === 0) archive = ["## Done"]
+  // Task Archiver's heading becomes Done, as in the app (10 Dec: Task Archiver is off now).
+  archive[0] = archive[0].replace("Archived", "Done")
   while (archive.length > 1 && archive[1] === "") archive.splice(1, 1)
   if (archive.length > 1 && archive[1].startsWith("#")) moving.push("")
   archive.splice(1, 0, ...moving)
